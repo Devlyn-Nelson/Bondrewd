@@ -6,10 +6,10 @@ description = "Bit-level field packing with proc_macros"
 license = "MIT OR Apache-2.0"
 
 [workspace]
-members = ["derive"]
+members = ["derive", "no_std_check"]
 
 [dependencies]
-bondrewd-derive = { path = "derive", version = "0.6.0-alpha.1", optional = true }
+bondrewd-derive = { path = "derive", version = "0.6.0-alpha.1", default-features = false, optional = true }
 
 [features]
 default = ["derive", "std"]
@@ -18,3 +18,24 @@ alloc = []
 std = ["alloc", "bondrewd-derive?/std"]
 # Kept so manifests written for bondrewd 0.3 (`features = ["full"]`) still resolve.
 full = ["derive", "std"]
+
+# The integration tests use the derive macros.
+[[test]]
+name = "ccsds"
+required-features = ["derive"]
+
+[[test]]
+name = "compat_layouts"
+required-features = ["derive"]
+
+[[test]]
+name = "dump"
+required-features = ["derive"]
+
+[[test]]
+name = "features"
+required-features = ["derive"]
+
+[[test]]
+name = "fuzz"
+required-features = ["derive"]

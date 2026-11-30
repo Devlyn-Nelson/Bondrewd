@@ -1,0 +1,9 @@
+[package]
+name = "bondrewd-no-std-check"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Compile check: derived bondrewd code in a #![no_std] crate without alloc"
+
+[dependencies]
+bondrewd = { path = "..", default-features = false, features = ["derive"] }

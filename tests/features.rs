@@ -237,6 +237,7 @@ fn unchecked_views() {
     assert!(std::panic::catch_unwind(|| short.read_length()).is_err());
 }
 
+#[cfg(feature = "alloc")]
 #[test]
 fn take_from_vec() {
     let a = Header { version: 1, id: 2, length: 3, spare: 0 };

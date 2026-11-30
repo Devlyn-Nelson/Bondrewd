@@ -18,6 +18,9 @@ rules, wire changes) live in `README.md`; keep it in sync with any behaviour cha
 - `derive/src/dump.rs`: `#[bondrewd(dump)]` writes generated code to
   `<target>/bondrewd_dump/<crate>/<Type>.<derive>.rs` (rustfmt if available, built-in formatter otherwise).
 - `compat/`: differential test against bondrewd 0.3 (see below).
+- `no_std_check/`: workspace crate, `#![no_std]` without `alloc`, that derives every kind of
+  field and calls the generated API. Generated code must only use `::core`. The derive crate's
+  `std` feature has no effect (`take_from_vec` is a default trait method gated on `alloc`).
 
 ## How the codegen works (one code path for everything)
 
@@ -93,6 +96,7 @@ Any other `DIFFERS` line, or `NEW FAILS ROUND-TRIP`, is a regression. Add a case
 ```bash
 cargo test --offline
 cargo clippy --offline --workspace --all-targets
-cargo build --offline --no-default-features --features derive   # no_std
+cargo test --offline --no-default-features --features derive    # no alloc: take_from_vec tests are cfg'd out
+cargo build --offline -p bondrewd-no-std-check                  # derived code in a #![no_std] crate
 compat/run.sh --offline
 ```

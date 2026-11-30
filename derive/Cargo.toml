@@ -15,5 +15,8 @@ syn = { version = "2", features = ["full"] }
 
 [features]
 default = ["std"]
-# No effect; kept so manifests written for bondrewd-derive 0.5 still resolve.
-std = []
+# without alloc or std features generated code only uses `core`. `take_from_vec` is
+# a default method of `bondrewd::BitfieldsSlice` gated on bondrewd's `alloc` feature and you need to
+# have the `alloc` feature enabled here and in bondrewd.
+alloc = []
+std = ["alloc"]
