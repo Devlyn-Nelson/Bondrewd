@@ -4,7 +4,8 @@
 //! Structures and enums deriving [`Bitfields`] get `into_bytes`/`from_bytes` plus
 //! per-field `read_<field>`/`write_<field>` associated functions. Deriving
 //! [`BitfieldsSlice`] adds fallible `read_slice_<field>`/`write_slice_<field>` functions
-//! and checked slice wrapper types.
+//! and checked slice wrapper types. With the `alloc` feature, every `BitfieldsSlice`
+//! type also implements [`BitfieldsDyn`] (`take_from_vec`).
 //!
 //! # Bit layout model
 //!
@@ -114,15 +115,24 @@ pub trait BitfieldsSlice: Sized {
     /// # Errors
     /// If `bytes` is shorter than `BYTE_SIZE`.
     fn check_slice_mut(bytes: &mut [u8]) -> Result<Self::CheckedMut<'_>, BitfieldLengthError>;
+}
 
+/// Reading from growable buffers. Requires the `alloc` feature.
+///
+/// Implemented for every [`BitfieldsSlice`] type, so there is nothing to derive: bring the
+/// trait into scope to call its functions.
+#[cfg(feature = "alloc")]
+pub trait BitfieldsDyn: BitfieldsSlice {
     /// Unpacks a value from the front of `bytes`, removing the bytes it used.
     ///
     /// # Errors
     /// If `bytes` is shorter than `BYTE_SIZE`; `bytes` is left untouched.
-    #[cfg(feature = "alloc")]
     fn take_from_vec(bytes: &mut alloc::vec::Vec<u8>) -> Result<Self, BitfieldLengthError> {
         let value = Self::from_slice(bytes)?;
         bytes.drain(..Self::BYTE_SIZE);
         Ok(value)
     }
 }
+
+#[cfg(feature = "alloc")]
+impl<T: BitfieldsSlice> BitfieldsDyn for T {}

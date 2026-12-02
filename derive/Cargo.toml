@@ -15,8 +15,8 @@ syn = { version = "3", features = ["full"] }
 
 [features]
 default = ["std"]
-# without alloc or std features generated code only uses `core`. `take_from_vec` is
-# a default method of `bondrewd::BitfieldsSlice` gated on bondrewd's `alloc` feature and you need to
-# have the `alloc` feature enabled here and in bondrewd.
+# Generated code only uses `core` whatever the features. These features have no effect:
+# `take_from_vec` lives in `bondrewd::BitfieldsDyn`, which bondrewd's `alloc` feature
+# implements for every `BitfieldsSlice` type.
 alloc = []
 std = ["alloc"]

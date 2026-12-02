@@ -20,7 +20,8 @@ rules, wire changes) live in `README.md`; keep it in sync with any behaviour cha
 - `compat/`: differential test against bondrewd 0.3 (see below).
 - `no_std_check/`: workspace crate, `#![no_std]` without `alloc`, that derives every kind of
   field and calls the generated API. Generated code must only use `::core`. The derive crate's
-  `std` feature has no effect (`take_from_vec` is a default trait method gated on `alloc`).
+  `std` feature has no effect (`take_from_vec` is in `BitfieldsDyn`, gated on `alloc` and
+  blanket-implemented for every `BitfieldsSlice`).
 
 ## How the codegen works (one code path for everything)
 
@@ -54,7 +55,9 @@ bugs came from divergent paths.
   Checked views use `read_<field>` / `write_<field>`. Enum accessors: `read_variant_id`,
   `read_<variant_snake>_<field>`; tuple fields are `field_<n>`.
 - `BitfieldsSlice` is standalone (no const generic, no `Bitfields` supertrait, no
-  `into_bytes`) and provides `from_slice`, `take_from_vec` (alloc), `check_slice`, `check_slice_mut`.
+  `into_bytes`) and provides `from_slice`, `check_slice`, `check_slice_mut`. It does not change
+  with features. `BitfieldsDyn: BitfieldsSlice` (only with `alloc`) holds `take_from_vec` and
+  has a blanket impl, so it is not derived.
 - `ale` enums: a variant shorter than the largest one is laid out right after the id. This is
   an intentional wire change from 0.3 (0.3 pushed it to the top of the payload), pinned by
   `ale_enum_short_variants_follow_the_id` in `tests/compat_layouts.rs`.
@@ -84,7 +87,7 @@ Any other `DIFFERS` line, or `NEW FAILS ROUND-TRIP`, is a regression. Add a case
 ## Not supported yet
 
 - Generic types (rejected with an error in `Model::build`).
-- Old API: `BitfieldsDyn` (`from_vec` is now `take_from_vec`), `BitfieldsHex*`, hex error types,
+- Old API: `BitfieldsDyn::from_vec` (now `take_from_vec`), a `BitfieldsDyn` derive, `BitfieldsHex*`, hex error types,
   per-variant `<VARIANT>_BIT_SIZE` consts, generated `check_slice_<name>` helpers.
 - Old attributes: `overlapping_bits = N` (only the bare flag), `endianness_fn`,
   `fill`, `fill_bits_to`, `fill_bytes_to`, `payload_bit_length`/`payload_byte_length`,

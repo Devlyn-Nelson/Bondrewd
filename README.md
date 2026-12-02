@@ -1,7 +1,7 @@
 # bondrewd
 
-Bit-level field packing for structs and enums with derive macros. `no_std` (the `alloc` feature adds
-`take_from_vec`).
+Bit-level field packing for structs and enums with derive macros. `no_std` (the `alloc` feature adds the
+`BitfieldsDyn` trait with `take_from_vec`).
 
 > **AI disclosure:** this version of `bondrewd` (0.4) and `bondrewd-derive` (0.6) was rewritten
 > by an AI model (Claude, by Anthropic), including the code, tests and this README. A human
@@ -32,7 +32,11 @@ assert_eq!(view.read_version(), 1);
 | Derive | Generates |
 |---|---|
 | `Bitfields` | `impl Bitfields<N>` (`BIT_SIZE`, `BYTE_SIZE`, `into_bytes`, `from_bytes`), inherent `BIT_SIZE`/`BYTE_SIZE`, `read_<field>(&[u8; N])`, `write_<field>(&mut [u8; N], v)` |
-| `BitfieldsSlice` | `impl BitfieldsSlice` (`from_slice`, `take_from_vec`, `check_slice`, `check_slice_mut`), `read_slice_<field>` / `write_slice_<field>` (only need the bytes that field touches), `<Name>Checked` / `<Name>CheckedMut` with `read_<field>` / `write_<field>` and `from_unchecked_slice` (skips the length check; a short slice panics on access), `From<Checked>` for the type |
+| `BitfieldsSlice` | `impl BitfieldsSlice` (`from_slice`, `check_slice`, `check_slice_mut`), `read_slice_<field>` / `write_slice_<field>` (only need the bytes that field touches), `<Name>Checked` / `<Name>CheckedMut` with `read_<field>` / `write_<field>` and `from_unchecked_slice` (skips the length check; a short slice panics on access), `From<Checked>` for the type |
+
+With the `alloc` feature, every `BitfieldsSlice` type also implements `BitfieldsDyn`
+(`take_from_vec`, which reads from the front of a `Vec<u8>` and removes those bytes); import the
+trait to use it.
 
 Enums get `read_variant_id` plus `read_<variant_snake>_<field>`. Tuple fields are named `field_<index>`.
 
@@ -96,12 +100,14 @@ operation touches. If the file can't be written, compilation fails with the reas
 
 ## Changes from bondrewd 0.3 / bondrewd-derive 0.5
 
-* `BitfieldsSlice` is standalone (no `Bitfields` supertrait, no `into_bytes`), and also provides `from_slice` and `take_from_vec`.
+* `BitfieldsSlice` is standalone (no `Bitfields` supertrait, no `into_bytes`), and also provides `from_slice`.
+* `BitfieldsDyn` (`alloc` feature) is implemented for every `BitfieldsSlice` type instead of being
+  derived, and provides `take_from_vec` (replaces `from_vec`).
 * One code path: each field becomes per-byte mask/shift transfers computed in the macro, so every
   endianness, nesting depth and array kind shares the same code. The layouts in bondrewd's
   own BE/LE/ALE, reverse, back, nested-ALE, block and element array tests are reproduced in
   `tests/compat_layouts.rs`.
-* Not supported yet: generic types, `hex_fns`/`dyn_fns`, `BitfieldsDyn`.
+* Not supported yet: generic types, `hex_fns`/`dyn_fns`.
 
 ### Wire format changes
 

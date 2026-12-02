@@ -216,6 +216,7 @@ fn slice_fns_inner() -> Result<(), bondrewd::BitfieldLengthError> {
     let new_slice = SpacePacketHeader::from_slice(&bytes)?;
     #[cfg(feature = "alloc")]
     {
+        use bondrewd::BitfieldsDyn;
         let mut bytes = bytes.to_vec();
         let new_vec = SpacePacketHeader::take_from_vec(&mut bytes)?;
         assert_eq!(new_slice, new_vec);

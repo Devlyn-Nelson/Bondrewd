@@ -240,6 +240,7 @@ fn unchecked_views() {
 #[cfg(feature = "alloc")]
 #[test]
 fn take_from_vec() {
+    use bondrewd::BitfieldsDyn;
     let a = Header { version: 1, id: 2, length: 3, spare: 0 };
     let b = Header { version: 4, id: 5, length: 6, spare: 0 };
     let mut v = a.clone().into_bytes().to_vec();
