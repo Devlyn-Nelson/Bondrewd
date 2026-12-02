@@ -9,7 +9,7 @@ license = "MIT OR Apache-2.0"
 members = ["derive", "no_std_check"]
 
 [dependencies]
-bondrewd-derive = { path = "derive", version = "0.6.0-alpha.3", default-features = false, optional = true }
+bondrewd-derive = { path = "derive", version = "0.6.0-beta.0", default-features = false, optional = true }
 
 [features]
 default = ["derive", "std"]
