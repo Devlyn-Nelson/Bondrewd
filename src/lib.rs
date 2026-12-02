@@ -37,6 +37,14 @@ extern crate self as bondrewd;
 mod error;
 pub use error::BitfieldLengthError;
 
+mod float;
+
+/// Support code for generated code. Not part of the public API.
+#[doc(hidden)]
+pub mod __private {
+    pub use crate::float::{decode_float, encode_float};
+}
+
 #[cfg(feature = "derive")]
 pub use bondrewd_derive::{Bitfields, BitfieldsSlice};
 

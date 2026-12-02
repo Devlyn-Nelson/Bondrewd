@@ -70,6 +70,15 @@ impl Prim {
         }
     }
 
+    /// The format of a full size `f32` / `f64`.
+    pub fn native_float(self) -> Option<FloatFmt> {
+        match self {
+            Prim::F32 => Some(FloatFmt { exp: 8, man: 23, signed: true }),
+            Prim::F64 => Some(FloatFmt { exp: 11, man: 52, signed: true }),
+            _ => None,
+        }
+    }
+
     pub fn is_int(self) -> bool {
         matches!(self, Prim::Unsigned(_) | Prim::Signed(_))
     }
@@ -83,15 +92,86 @@ impl Prim {
             return Err(Error::new(span, format!("this type can hold at most {max} bits")));
         }
         if matches!(self, Prim::F32 | Prim::F64) && bits != max {
-            return Err(Error::new(span, format!("floating point fields must use exactly {max} bits")));
+            return Err(Error::new(
+                span,
+                format!(
+                    "floating point fields can't change their bit length directly ({max} bits); use \
+                     `exponent_bit_length`, `mantissa_bit_length` or `unsigned` instead"
+                ),
+            ));
         }
         Ok(())
     }
 }
 
+/// A floating point format: optional sign bit (most significant), then `exp` exponent bits
+/// and `man` mantissa bits, IEEE 754 style. Encoded by `bondrewd::__private::encode_float`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FloatFmt {
+    pub exp: usize,
+    pub man: usize,
+    pub signed: bool,
+}
+
+impl FloatFmt {
+    pub fn bits(self) -> usize {
+        usize::from(self.signed) + self.exp + self.man
+    }
+}
+
+/// The custom float format a field asks for, or `None` when it uses no float attributes.
+/// Unset parts default to the size of the field's own type.
+fn float_fmt(prim: Option<Prim>, attrs: &FieldAttrs) -> Result<Option<FloatFmt>> {
+    let Some(attr_span) = attrs.float_span() else { return Ok(None) };
+    let Some(native) = prim.and_then(Prim::native_float) else {
+        return Err(Error::new(
+            attr_span,
+            "`exponent_bit_length`, `mantissa_bit_length` and `unsigned` are only valid on `f32` and `f64` fields \
+             (or arrays of them)",
+        ));
+    };
+    let ty = if native.exp == 8 { "f32" } else { "f64" };
+    let exp = match attrs.exponent_bits {
+        Some((e, s)) if !(2..=native.exp).contains(&e) => {
+            return Err(Error::new(s, format!("`{ty}` fields need between 2 and {} exponent bits", native.exp)));
+        }
+        Some((e, _)) => e,
+        None => native.exp,
+    };
+    let man = match attrs.mantissa_bits {
+        Some((m, s)) if !(1..=native.man).contains(&m) => {
+            return Err(Error::new(s, format!("`{ty}` fields need between 1 and {} mantissa bits", native.man)));
+        }
+        Some((m, _)) => m,
+        None => native.man,
+    };
+    if let Some((_, s)) = attrs.bit_length {
+        return Err(Error::new(
+            s,
+            "floating point fields can't use `bit_length` or `byte_length`; their size comes from \
+             `exponent_bit_length`, `mantissa_bit_length` and `unsigned`",
+        ));
+    }
+    if let Some((_, s)) = attrs.element_bits.or(attrs.block_bits) {
+        return Err(Error::new(
+            s,
+            "floating point arrays can't set an element or block length; their element size comes from \
+             `exponent_bit_length`, `mantissa_bit_length` and `unsigned`",
+        ));
+    }
+    Ok(Some(FloatFmt { exp, man, signed: attrs.unsigned.is_none() }))
+}
+
+/// Kind of a float with format `fmt`: the plain bit copy when it is the native format.
+fn float_kind(prim: Prim, fmt: FloatFmt) -> Kind {
+    if prim.native_float() == Some(fmt) { Kind::Prim(prim) } else { Kind::Float { prim, fmt } }
+}
+
 #[derive(Clone)]
 pub enum Kind {
     Prim(Prim),
+    /// `f32` / `f64` stored in a custom format (`prim` is `F32` or `F64`).
+    Float { prim: Prim, fmt: FloatFmt },
     /// A type implementing `Bitfields<{bits.div_ceil(8)}>`.
     Nested,
     /// Each element is its own bitfield of `elem_bits` bits.
@@ -190,6 +270,15 @@ pub fn classify(ty: &Type, attrs: &FieldAttrs, span: Span) -> Result<(Kind, usiz
     let ty = strip(ty);
     if let Type::Array(arr) = ty {
         let len = array_len(&arr.len)?;
+        let elem_prim = Prim::from_type(strip(&arr.elem));
+        if let Some(fmt) = float_fmt(elem_prim, attrs)? {
+            let prim = elem_prim.expect("float_fmt only accepts floats");
+            let elem_bits = fmt.bits();
+            return Ok((
+                Kind::Element { len, elem_ty: arr.elem.clone(), elem: Box::new(float_kind(prim, fmt)), elem_bits },
+                len * elem_bits,
+            ));
+        }
         if attrs.element_bits.is_some() && attrs.block_bits.is_some() {
             return Err(Error::new(span, "a field can't be both an element and a block array"));
         }
@@ -224,6 +313,10 @@ pub fn classify(ty: &Type, attrs: &FieldAttrs, span: Span) -> Result<(Kind, usiz
     }
     if attrs.element_bits.is_some() || attrs.block_bits.is_some() {
         return Err(Error::new(span, "array attributes used on a non-array field"));
+    }
+    if let Some(fmt) = float_fmt(Prim::from_type(ty), attrs)? {
+        let prim = Prim::from_type(ty).expect("float_fmt only accepts floats");
+        return Ok((float_kind(prim, fmt), fmt.bits()));
     }
     if let Some(p) = Prim::from_type(ty) {
         let (bits, bspan) = attrs.bit_length.unwrap_or((p.default_bits(), span));

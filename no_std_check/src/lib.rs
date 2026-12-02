@@ -25,7 +25,7 @@ pub struct Inner {
     level: u8,
 }
 
-#[derive(Bitfields, BitfieldsSlice, Clone, Copy, PartialEq, Eq)]
+#[derive(Bitfields, BitfieldsSlice, Clone, Copy, PartialEq)]
 #[bondrewd(endianness = "be", reverse)]
 pub struct Outer {
     #[bondrewd(bit_length = 8)]
@@ -44,6 +44,10 @@ pub struct Outer {
     chars: [char; 2],
     #[bondrewd(bit_length = 4, reserve)]
     spare: u8,
+    #[bondrewd(exponent_bit_length = 5, mantissa_bit_length = 10)]
+    half: f32,
+    #[bondrewd(unsigned, mantissa_bit_length = 20)]
+    coarse: [f64; 2],
 }
 
 #[derive(Bitfields, BitfieldsSlice, Clone, Copy, PartialEq, Eq)]
@@ -68,6 +72,8 @@ pub fn exercise(buf: &mut [u8]) -> Result<(), BitfieldLengthError> {
     let _ = (view.read_kind(), view.read_inner(), view.read_block());
     let mut view = Outer::check_slice_mut(buf)?;
     view.write_nibbles([1, 2, 3]);
+    view.write_half(0.5);
+    let _ = view.read_coarse();
     let aligned = Aligned::from_slice(buf)?;
     let _ = Aligned::from_bytes(aligned.into_bytes());
     let _ = Kind::read_variant_id(&[0]);

@@ -45,7 +45,8 @@ Type level: `endianness = "be" | "le" | "ale"` (default `be`), `reverse`, `bit_t
 Variant level: `id = N` (Rust discriminants also work, and ids continue from the previous one), `invalid`.
 
 Field level: `bit_length` / `byte_length`, `element_bit_length` / `element_byte_length`,
-`block_bit_length` / `block_byte_length`, `endianness`, `bits = "a..b"`, `reserve`, `read_only`, `redundant`, `capture_id`.
+`block_bit_length` / `block_byte_length`, `endianness`, `bits = "a..b"`, `reserve`, `read_only`, `redundant`, `capture_id`,
+and for `f32` / `f64` fields (or arrays of them) `exponent_bit_length = N`, `mantissa_bit_length = N`, `unsigned`.
 
 ## Inspecting generated code
 
@@ -77,6 +78,17 @@ operation touches. If the file can't be written, compilation fails with the reas
   order, each in the field's endianness. When the block is shorter than the array, the top
   bits of element 0 are removed first. For `be` this is the same as one big number with
   element 0 most significant.
+* **Floating point** fields are full size `f32`/`f64` bit patterns by default. To store a
+  smaller format, set `exponent_bit_length` (2..=8 for `f32`, 2..=11 for `f64`),
+  `mantissa_bit_length` (1..=23 / 1..=52) and/or `unsigned` (no sign bit); anything not set keeps
+  the type's normal size, so `#[bondrewd(unsigned)] x: f32` is 31 bits and
+  `#[bondrewd(exponent_bit_length = 5, mantissa_bit_length = 10)] x: f32` is IEEE half precision.
+  `bit_length`/`byte_length` (and `element_*`/`block_*` lengths on float arrays) are rejected
+  because the size comes from the parts. The format works like IEEE 754: sign bit (if any),
+  then exponent (bias `2^(exponent_bits - 1) - 1`), then mantissa, stored as one integer in the
+  field's endianness, with subnormals, infinities and NaNs. Writes round to nearest (ties to
+  even), values too large become infinity, NaN stays NaN, and `unsigned` formats store negative
+  values (and `-0.0`) as `0`. Reads are exact.
 * `reserve` fields are not written by `into_bytes` and decode as `Default::default()`.
   `read_only` fields are decoded by `from_bytes` but not written by `into_bytes` (their bits stay
   zero); their `write_<field>` functions are still generated. Can't be combined with `reserve`.

@@ -5,7 +5,7 @@ use quote::{format_ident, quote};
 use syn::Type;
 
 use crate::attrs::Endian;
-use crate::layout::{chunks, Chunk, Kind, Phys, Prim, ValueMap};
+use crate::layout::{chunks, Chunk, FloatFmt, Kind, Phys, Prim, ValueMap};
 
 pub struct Ctx<'a> {
     pub krate: &'a TokenStream,
@@ -82,6 +82,12 @@ fn int_ident(p: Prim) -> proc_macro2::Ident {
     }
 }
 
+/// `exp, man, signed` arguments of the float conversion functions.
+fn float_args(fmt: FloatFmt) -> (Literal, Literal, TokenStream) {
+    let signed = if fmt.signed { quote!(true) } else { quote!(false) };
+    (Literal::u32_unsuffixed(fmt.exp as u32), Literal::u32_unsuffixed(fmt.man as u32), signed)
+}
+
 fn nested_trait(ctx: &Ctx, bits: usize) -> TokenStream {
     let krate = ctx.krate;
     let size = idx(bits.div_ceil(8));
@@ -113,6 +119,17 @@ pub fn read_expr(ctx: &Ctx, kind: &Kind, ty: &Type, endian: Endian, start: usize
                 Prim::Char => {
                     quote!(::core::char::from_u32(u32::from_le_bytes(__v)).unwrap_or(::core::char::REPLACEMENT_CHARACTER))
                 }
+            };
+            quote!({ let mut __v = [0u8; #n]; #ops #convert })
+        }
+        Kind::Float { prim, fmt } => {
+            let n = idx(prim.repr_bytes());
+            let ops = read_chunks(&chunks(&ctx.phys, start, bits, ValueMap::Int { endian, len: bits }), buf);
+            let (krate, (e, m, sg)) = (ctx.krate, float_args(*fmt));
+            let convert = if *prim == Prim::F32 {
+                quote!(#krate::__private::decode_float(u32::from_le_bytes(__v) as u64, #e, #m, #sg) as f32)
+            } else {
+                quote!(#krate::__private::decode_float(u64::from_le_bytes(__v), #e, #m, #sg))
             };
             quote!({ let mut __v = [0u8; #n]; #ops #convert })
         }
@@ -187,6 +204,17 @@ pub fn write_stmts(
                 Prim::Bool => quote!([(#val) as u8]),
                 Prim::F32 | Prim::F64 => quote!((#val).to_bits().to_le_bytes()),
                 Prim::Char => quote!(((#val) as u32).to_le_bytes()),
+            };
+            quote!({ let __v: [u8; #n] = #bytes; #ops })
+        }
+        Kind::Float { prim, fmt } => {
+            let n = idx(prim.repr_bytes());
+            let ops = write_chunks(&chunks(&ctx.phys, start, bits, ValueMap::Int { endian, len: bits }), buf);
+            let (krate, (e, m, sg)) = (ctx.krate, float_args(*fmt));
+            let bytes = if *prim == Prim::F32 {
+                quote!((#krate::__private::encode_float((#val) as f64, #e, #m, #sg) as u32).to_le_bytes())
+            } else {
+                quote!(#krate::__private::encode_float(#val, #e, #m, #sg).to_le_bytes())
             };
             quote!({ let __v: [u8; #n] = #bytes; #ops })
         }

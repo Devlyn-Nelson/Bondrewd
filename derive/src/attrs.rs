@@ -72,6 +72,17 @@ pub struct FieldAttrs {
     pub redundant: bool,
     pub read_only: bool,
     pub capture_id: Option<Span>,
+    /// Floating point format overrides.
+    pub exponent_bits: Option<(usize, Span)>,
+    pub mantissa_bits: Option<(usize, Span)>,
+    pub unsigned: Option<Span>,
+}
+
+impl FieldAttrs {
+    /// Span of the first floating point format attribute, if any is used.
+    pub fn float_span(&self) -> Option<Span> {
+        self.exponent_bits.map(|e| e.1).or(self.mantissa_bits.map(|m| m.1)).or(self.unsigned)
+    }
 }
 
 fn int<T: std::str::FromStr>(meta: &ParseNestedMeta) -> Result<(T, Span)>
@@ -204,6 +215,12 @@ pub fn field_attrs(attrs: &[Attribute]) -> Result<FieldAttrs> {
         } else if p.is_ident("redundant") || p.is_ident("overlapping_bits") {
             out.redundant = true;
             Ok(())
+        } else if p.is_ident("exponent_bit_length") {
+            set(&mut out.exponent_bits, int(&meta)?, &meta)
+        } else if p.is_ident("mantissa_bit_length") {
+            set(&mut out.mantissa_bits, int(&meta)?, &meta)
+        } else if p.is_ident("unsigned") {
+            set(&mut out.unsigned, p.get_ident().unwrap().span(), &meta)
         } else if p.is_ident("capture_id") {
             out.capture_id = Some(p.get_ident().unwrap().span());
             Ok(())

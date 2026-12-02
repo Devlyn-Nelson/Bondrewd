@@ -41,6 +41,10 @@ bugs came from divergent paths.
   (canonical "logical bit i at bit 7-i%8 of byte i/8" form), so a child's internal layout is
   independent of the parent's endianness. Parents need `bit_length` == child's `BIT_SIZE`
   (enforced with a `const` assert).
+- Custom float formats (`exponent_bit_length` / `mantissa_bit_length` / `unsigned`) are
+  `Kind::Float`: the value is converted to/from an integer by `bondrewd::__private::{encode_float,
+  decode_float}` (src/float.rs) and that integer goes through the normal `ValueMap::Int` path.
+  Native formats stay `Kind::Prim` (`to_bits`), so existing layouts are untouched.
 - Block arrays are expanded per element (`block_elements` in codegen.rs): elements in array
   order, each in the field's endianness, truncation removes the top bits of element 0 first.
 

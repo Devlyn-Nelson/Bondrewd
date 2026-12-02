@@ -1,6 +1,6 @@
 [package]
 name = "bondrewd"
-version = "0.4.0-alpha.0"
+version = "0.4.0-alpha.1"
 edition = "2024"
 description = "Bit-level field packing with proc_macros"
 license = "MIT OR Apache-2.0"
@@ -9,7 +9,7 @@ license = "MIT OR Apache-2.0"
 members = ["derive", "no_std_check"]
 
 [dependencies]
-bondrewd-derive = { path = "derive", version = "0.6.0-alpha.1", default-features = false, optional = true }
+bondrewd-derive = { path = "derive", version = "0.6.0-alpha.3", default-features = false, optional = true }
 
 [features]
 default = ["derive", "std"]
@@ -34,6 +34,10 @@ required-features = ["derive"]
 
 [[test]]
 name = "features"
+required-features = ["derive"]
+
+[[test]]
+name = "floats"
 required-features = ["derive"]
 
 [[test]]
