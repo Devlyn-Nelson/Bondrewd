@@ -1,6 +1,6 @@
 [package]
 name = "bondrewd"
-version = "0.4.0-beta.0"
+version = "0.4.0-beta.1"
 edition = "2024"
 description = "Bit-level field packing with proc_macros"
 license = "MIT OR Apache-2.0"
