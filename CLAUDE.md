@@ -22,6 +22,9 @@ rules, wire changes) live in `README.md`; keep it in sync with any behaviour cha
   field and calls the generated API. Generated code must only use `::core`. The derive crate's
   `std` feature has no effect (`take_from_vec` is in `BitfieldsDyn`, gated on `alloc` and
   blanket-implemented for every `BitfieldsSlice`).
+- `reexport_check/`: `protocol` re-exports bondrewd from a module; `user` depends only on
+  `protocol` and derives with `#[bondrewd(crate = "...")]`. Generated code must reach the
+  runtime crate only through the `krate` path (`Model::krate`), never a literal `::bondrewd`.
 
 ## How the codegen works (one code path for everything)
 
@@ -105,5 +108,6 @@ cargo test --offline
 cargo clippy --offline --workspace --all-targets
 cargo test --offline --no-default-features --features derive    # no alloc: take_from_vec tests are cfg'd out
 cargo build --offline -p bondrewd-no-std-check                  # derived code in a #![no_std] crate
+cargo test --offline -p bondrewd-reexport-user                  # derives through #[bondrewd(crate = ...)]
 compat/run.sh --offline
 ```

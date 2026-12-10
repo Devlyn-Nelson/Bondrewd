@@ -1,0 +1,9 @@
+[package]
+name = "bondrewd-reexport-protocol"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Check helper: a library that re-exports bondrewd from a module"
+
+[dependencies]
+bondrewd = { path = "../.." }

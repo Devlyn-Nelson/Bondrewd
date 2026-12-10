@@ -105,6 +105,24 @@ fn set<T>(slot: &mut Option<T>, value: T, meta: &ParseNestedMeta) -> Result<()> 
     Ok(())
 }
 
+/// Parses `crate = "a/b"` (or `"a::b"`): the module that re-exports `bondrewd`, so the
+/// generated code refers to `a::b::bondrewd`.
+fn reexport_path(lit: &LitStr) -> Result<syn::Path> {
+    let value = lit.value();
+    let joined = value.trim().replace('/', "::");
+    let mut path: syn::Path = syn::parse_str(&joined).map_err(|_| {
+        Error::new(
+            lit.span(),
+            format!("expected a path like \"my_crate/protocol\" or \"my_crate::protocol\", got \"{value}\""),
+        )
+    })?;
+    if path.segments.iter().any(|s| !s.arguments.is_none()) {
+        return Err(Error::new(lit.span(), "the crate path cannot have generic arguments"));
+    }
+    path.segments.push(syn::Ident::new("bondrewd", lit.span()).into());
+    Ok(path)
+}
+
 fn each<F: FnMut(ParseNestedMeta) -> Result<()>>(attrs: &[Attribute], mut f: F) -> Result<()> {
     for attr in attrs.iter().filter(|a| a.path().is_ident("bondrewd")) {
         attr.parse_nested_meta(&mut f)?;
@@ -151,6 +169,9 @@ pub fn type_attrs(attrs: &[Attribute], is_enum: bool) -> Result<TypeAttrs> {
         } else if p.is_ident("crate_path") {
             let lit: LitStr = meta.value()?.parse()?;
             set(&mut out.crate_path, lit.parse()?, &meta)
+        } else if p.is_ident("crate") {
+            let lit: LitStr = meta.value()?.parse()?;
+            set(&mut out.crate_path, reexport_path(&lit)?, &meta)
         } else if is_enum && p.is_ident("id_bit_length") {
             set(&mut out.id_bits, int(&meta)?, &meta)
         } else if is_enum && p.is_ident("id_byte_length") {

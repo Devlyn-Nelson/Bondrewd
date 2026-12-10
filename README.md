@@ -44,13 +44,42 @@ Enums get `read_variant_id` plus `read_<variant_snake>_<field>`. Tuple fields ar
 
 Type level: `endianness = "be" | "le" | "ale"` (default `be`), `reverse`, `bit_traversal = "front" | "back"`,
 `fill_bits`, `fill_bits = N`, `fill_bytes = N`, `enforce_bits = N`, `enforce_bytes = N`, `enforce_full_bytes`,
-`crate_path = "..."`, `dump`. Enums also take `id_bit_length` / `id_byte_length`.
+`crate = "..."`, `crate_path = "..."`, `dump`. Enums also take `id_bit_length` / `id_byte_length`.
 
 Variant level: `id = N` (Rust discriminants also work, and ids continue from the previous one), `invalid`.
 
 Field level: `bit_length` / `byte_length`, `element_bit_length` / `element_byte_length`,
 `block_bit_length` / `block_byte_length`, `endianness`, `bits = "a..b"`, `reserve`, `read_only`, `redundant`, `capture_id`,
 and for `f32` / `f64` fields (or arrays of them) `exponent_bit_length = N`, `mantissa_bit_length = N`, `unsigned`.
+
+## Using bondrewd through a re-export
+
+The generated code refers to `::bondrewd`, so by default the crate using the derives needs
+`bondrewd` as a direct dependency. When a library re-exports bondrewd, its users can derive
+without that dependency by pointing the macros at the re-export:
+
+```rust
+// in radio_lib
+pub mod protocol {
+    pub use bondrewd;
+}
+
+// in a crate that depends only on radio_lib
+use radio_lib::protocol::bondrewd::Bitfields;
+
+#[derive(Bitfields)]
+#[bondrewd(crate = "radio_lib/protocol", endianness = "be")]
+struct Header {
+    #[bondrewd(bit_length = 4)]
+    version: u8,
+}
+```
+
+`crate = "radio_lib/protocol"` names the module that contains the `bondrewd` re-export and
+resolves to `radio_lib::protocol::bondrewd` (`"radio_lib::protocol"` works too; start with
+`crate/` for a module of the current crate). `crate_path = "..."` instead takes the full path
+of the bondrewd crate itself (`crate_path = "radio_lib::protocol::bondrewd"`). Use one or the
+other, on every type deriving through the re-export.
 
 ## Inspecting generated code
 

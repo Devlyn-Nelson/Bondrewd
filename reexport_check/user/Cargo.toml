@@ -1,0 +1,11 @@
+[package]
+name = "bondrewd-reexport-user"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Check: derives through a re-export with #[bondrewd(crate = ...)], without a bondrewd dependency"
+
+[dependencies]
+# Deliberately no `bondrewd` dependency: every path in the generated code must go
+# through `bondrewd_reexport_protocol::protocol::bondrewd`.
+bondrewd-reexport-protocol = { path = "../protocol" }
